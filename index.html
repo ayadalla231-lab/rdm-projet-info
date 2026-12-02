@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>RDM – Poutre isostatique : N, T, M</title>
+<meta name="color-scheme" content="light dark">
+<style>
+:root{--bg:#f3f5f7;--panel:#fff;--ink:#17222b;--mute:#5d6b76;--line:#cfd7de;--acc:#0b6e8a;--T:#c2410c;--M:#1d4ed8;--N:#15803d;--R:#7c3aed;--fill:.18;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10171d;--panel:#18222a;--ink:#e6edf2;--mute:#92a1ad;--line:#2d3b46;--acc:#4fb8d6;--T:#fb923c;--M:#7ea6ff;--N:#4ade80;--R:#b79cff;--fill:.25}}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",Tahoma,Arial,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:4px 0 2px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--mute);margin:0 0 14px}
+.grid{display:grid;grid-template-columns:340px 1fr;gap:14px}
+@media(max-width:820px){.grid{grid-template-columns:1fr}}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px;margin-bottom:14px}
+label{display:block;font-size:13px;color:var(--mute);margin:8px 0 2px}
+input,select,button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:6px 8px;width:100%}
+button{cursor:pointer;background:var(--acc);color:#fff;border-color:var(--acc);font-weight:600;margin-top:10px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.hide{display:none}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{padding:5px 4px;border-bottom:1px solid var(--line);text-align:left}
+td button{width:auto;margin:0;padding:2px 8px;background:transparent;color:var(--T);border-color:var(--line)}
+.scroll{overflow-x:auto}
+svg{width:100%;height:auto;display:block;min-width:640px}
+svg text{fill:var(--ink);font:11px "Segoe UI",Arial,sans-serif}
+.res p{margin:3px 0}
+.k{font-weight:600}
+.err{color:var(--T)}
+#note h2{margin:0 0 4px;font-size:20px}#note h3{font-size:15px;margin:16px 0 6px;break-after:avoid}#note svg{min-width:0;break-inside:avoid}#note table{margin-bottom:8px}
+@media print{html:root:root{--bg:#fff;--panel:#fff;--ink:#000;--mute:#444;--line:#999;--T:#c2410c;--M:#1d4ed8;--N:#15803d;--R:#7c3aed;--fill:.18}.grid,h1,.sub,.noprint{display:none!important}main{padding:0}#note{border:0;padding:0}body{background:#fff}}
+.ed input{width:68px;padding:3px 4px;font-size:13px}.ed select{width:auto;padding:3px 4px;font-size:13px}.ed span{display:inline-block;margin:2px 8px 2px 0;color:var(--mute);font-size:12px}
+</style>
+</head>
+<body>
+<main>
+<h1>Calcul RDM d’une poutre isostatique</h1>
+<p class="sub">Effort normal N, effort tranchant T et moment fléchissant M pour tous les types de charges. Unités : m, kN, kN/m, kN·m.</p>
+<div class="grid">
+<div>
+<div class="box">
+<h2>Poutre et appuis</h2>
+<label for="bt">Type de poutre (préréglage)</label>
+<select id="bt"><option value="iso">Sur deux appuis (isostatique)</option><option value="consL">Console encastrée à gauche (isostatique)</option><option value="consR">Console encastrée à droite (isostatique)</option><option value="encApp">Encastrée–appuyée (hyperstatique)</option><option value="bi">Bi-encastrée (hyperstatique)</option><option value="c3">Continue sur 3 appuis (hyperstatique)</option><option value="c4">Continue sur 4 appuis (hyperstatique)</option><option value="custom">Personnalisée</option></select>
+<label for="L">Longueur L (m)</label><input id="L" type="number" step="any" value="6">
+<div class="row"><div><label for="st">Type d’appui</label><select id="st"><option value="simple">Appui simple</option><option value="art">Articulation</option><option value="enc">Encastrement</option></select></div><div><label for="sx">Position x (m)</label><input id="sx" type="number" step="any" value="3"></div></div>
+<button id="adds" type="button">Ajouter l’appui</button><div id="msg2" class="err"></div>
+<table><tbody id="slist"></tbody></table>
+<p class="sub" style="margin:8px 0 0">Section constante : EI et EA constants (les réactions hyperstatiques n’en dépendent pas).</p>
+</div>
+<div class="box">
+<h2>Ajouter une charge</h2>
+<label for="lt">Type de charge</label>
+<select id="lt">
+<option value="F">Force ponctuelle verticale</option>
+<option value="FI">Force ponctuelle inclinée</option>
+<option value="C">Moment ponctuel</option>
+<option value="H">Force axiale ponctuelle (horizontale)</option>
+<option value="U">Charge répartie uniforme</option>
+<option value="TC">Charge triangulaire croissante (0 en a, max en b)</option>
+<option value="TD">Charge triangulaire décroissante (max en a, 0 en b)</option>
+<option value="Q">Charge répartie trapézoïdale (q début → q fin)</option>
+<option value="QH">Charge axiale répartie (uniforme)</option>
+</select>
+<div class="row">
+<div><label id="l1" for="p1">Position x (m)</label><input id="p1" type="number" step="any" value="3"></div>
+<div id="g2" class="hide"><label for="p2">Fin b (m)</label><input id="p2" type="number" step="any" value="6"></div>
+<div><label id="l3" for="p3">Valeur F (kN, ↓ positive)</label><input id="p3" type="number" step="any" value="10"></div>
+<div id="g4" class="hide"><label id="l4" for="p4">q fin (kN/m)</label><input id="p4" type="number" step="any" value="5"></div>
+</div>
+<button id="add" type="button">Ajouter la charge</button>
+<div id="msg" class="err"></div>
+</div>
+<div class="box">
+<h2>Charges</h2>
+<table><thead><tr><th>Charge</th><th>Données</th><th></th></tr></thead><tbody id="list"></tbody></table>
+</div>
+</div>
+<div>
+<div class="box res" id="res"></div>
+<button id="gen" type="button" class="noprint" style="margin:0 0 14px">Générer la note de calcul</button>
+<div class="box scroll"><svg id="svg" viewBox="0 0 900 660" role="img" aria-label="Schéma de la poutre et diagrammes N, T, M"></svg></div>
+</div>
+</div>
+<section id="note" class="box hide"></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let loads=[{t:'F',x:2,v:10},{t:'Q',a:3,b:6,q1:4,q2:4},{t:'C',x:1,v:8},{t:'H',x:4,v:5}];
+const f2=v=>(Math.abs(v)<5e-9?0:v).toFixed(2);
+function beam(){const type=$('bt').value,L=+$('L').value;
+ let sA=+$('xA').value,sB=+$('xB').value;
+ return {type,L,sA,sB,xs:type==='L'?0:L};}
+function typeUI(){const t=$('lt').value;
+ const D=['Q','U','TC','TD','QH'].includes(t);
+ $('g2').classList.toggle('hide',!D);$('g4').classList.toggle('hide',!(t==='Q'||t==='FI'));
+ $('l1').textContent=D?'Début a (m)':'Position x (m)';
+ $('l4').textContent=t==='FI'?'Angle α (°) sous l’horizontale, vers la droite':'q fin (kN/m)';
+ $('l3').textContent={F:'Valeur F (kN, ↓ positive)',FI:'Force F (kN)',Q:'q début (kN/m, ↓ positive)',U:'q (kN/m, ↓ positive)',TC:'q max en b (kN/m, ↓ positive)',TD:'q max en a (kN/m, ↓ positive)',C:'Valeur C (kN·m, sens horaire +)',H:'Valeur H (kN, vers la droite +)',QH:'n (kN/m, vers la droite +)'}[t];
+ slist();}
+function qStat(q,x){ // load Q effect left of section x : returns [W, moment about x]
+ const l=q.b-q.a,k=(q.q2-q.q1)/l;if(x<=q.a)return[0,0];
+ const s=Math.min(x,q.b)-q.a,W=q.q1*s+k*s*s/2,Ma=q.q1*s*s/2+k*s*s*s/3;
+ return[W,(x-q.a)*W-Ma];}
+function solve(){const B=beam();let W=0,mom=0,Cs=0,Hs=0;const xs=B.type==='2'?B.sA:B.xs;
+ for(const l of loads){
+  if(l.t==='F'){W+=l.v;mom+=l.v*(l.x-xs);}
+  else if(l.t==='Q'){const L2=l.b-l.a,k=(l.q2-l.q1)/L2,w=l.q1*L2+k*L2*L2/2,ma=l.q1*L2*L2/2+k*L2**3/3;W+=w;mom+=(l.a-xs)*w+ma;}
+  else if(l.t==='C')Cs+=l.v;else Hs+=l.v;}
+ const R=[],Cp=[],Hx=[],lab=[];
+ if(B.type==='2'){const d=B.sB-B.sA;const Rb=(mom+Cs)/d,Ra=W-Rb;
+  R.push({x:B.sA,v:Ra},{x:B.sB,v:Rb});Hx.push({x:B.sA,v:-Hs});
+  lab.push(['R_A (↑)',Ra],['R_B (↑)',Rb],['H_A (→)',-Hs]);}
+ else{const Mr=-(mom+Cs);R.push({x:B.xs,v:W});Cp.push({x:B.xs,v:Mr});Hx.push({x:B.xs,v:-Hs});
+  lab.push(['R (↑)',W],['H (→)',-Hs],['M encastrement (horaire +)',Mr]);}
+ return{B,R,Cp,Hx,lab};}
+function at(S,x,side){const inc=xi=>side>0?xi<=x+1e-12:xi<x-1e-12;
+ let T=0,M=0,N=0;
+ for(const r of S.R)if(inc(r.x)){T+=r.v;M+=r.v*(x-r.x);}
+ for(const c of S.Cp)if(inc(c.x))M+=c.v;
+ for(const h of S.Hx)if(inc(h.x))N-=h.v;
+ for(const l of loads){
+  if(l.t==='F'&&inc(l.x)){T-=l.v;M-=l.v*(x-l.x);}
+  else if(l.t==='Q'){const[w,m]=qStat(l,x);T-=w;M-=m;}
+  else if(l.t==='C'&&inc(l.x))M+=l.v;
+  else if(l.t==='H'&&inc(l.x))N-=l.v;
+  else if(l.t==='QH')N-=l.v*Math.max(0,Math.min(x,l.b)-l.a);}
+ return{x,T,M,N};}
+function validate(){const B=beam();
+ if(!(B.L>0))return'La longueur L doit être positive.';
+ if(B.type==='2'&&!(B.sA>=0&&B.sB<=B.L&&B.sA<B.sB))return'Il faut 0 ≤ xA < xB ≤ L.';
+ for(const l of loads){const ok=l.t==='Q'?(l.a>=0&&l.b<=B.L&&l.a<l.b):(l.x>=0&&l.x<=B.L);
+  if(!ok)return'Une charge sort de la poutre : modifiez L ou supprimez-la.';}
+ return'';}
+function renderList(){$('list').innerHTML=loads.map((l,i)=>{
+ const n=l.t==='Q'?(l.q1===l.q2?'Uniforme':(l.q1===0||l.q2===0)?'Triangulaire':'Trapézoïdale'):l.t==='QH'?'Axiale répartie':l.g?(l.t==='F'?'Force inclinée (Fy)':'Force inclinée (Fx)'):{F:'Force ↓',C:'Moment',H:'Axiale'}[l.t];
+ const d=l.t==='Q'?`a=${l.a}, b=${l.b}, q=${l.q1}→${l.q2}`:l.t==='QH'?`a=${l.a}, b=${l.b}, n=${l.v}`:`x=${l.x}, ${l.v}`;
+ return`<tr><td>${n}</td><td>${d}</td><td><button type="button" data-i="${i}" aria-label="Supprimer">×</button></td></tr>`}).join('')||'<tr><td colspan="3">Aucune charge.</td></tr>';}
+function arrow(x1,y1,x2,y2,c){const a=Math.atan2(y2-y1,x2-x1),h=6;
+ return`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="1.6"/><path d="M${x2} ${y2}L${x2-h*Math.cos(a-.45)} ${y2-h*Math.sin(a-.45)}L${x2-h*Math.cos(a+.45)} ${y2-h*Math.sin(a+.45)}Z" fill="${c}"/>`;}
+function draw(S,pts){const B=S.B,W=900,m=60,X=x=>m+x/B.L*(W-2*m);let o='';
+ const by=100;
+ o+=`<line x1="${X(0)}" y1="${by}" x2="${X(B.L)}" y2="${by}" stroke="var(--ink)" stroke-width="4"/>`;
+ // supports
+ o+=supports(B,X,by);
+ if(0){
+  o+=`<path d="M${X(B.sA)} ${by+2}l-11 18h22z" fill="none" stroke="var(--ink)" stroke-width="1.6"/>`;
+  o+=`<circle cx="${X(B.sB)}" cy="${by+12}" r="9" fill="none" stroke="var(--ink)" stroke-width="1.6"/><line x1="${X(B.sB)-14}" y1="${by+22}" x2="${X(B.sB)+14}" y2="${by+22}" stroke="var(--ink)"/>`;
+  o+=`<text x="${X(B.sA)}" y="${by+38}" text-anchor="middle">A</text><text x="${X(B.sB)}" y="${by+38}" text-anchor="middle">B</text>`;}
+ else if(0){const x=X(B.xs),s=B.type==='L'?-1:1;
+  o+=`<line x1="${x}" y1="${by-24}" x2="${x}" y2="${by+24}" stroke="var(--ink)" stroke-width="3"/>`;
+  for(let i=-24;i<=24;i+=8)o+=`<line x1="${x}" y1="${by+i+8}" x2="${x+s*10}" y2="${by+i}" stroke="var(--ink)"/>`;}
+ // loads
+ for(const l of loads){
+  if(l.t==='F'){const x=X(l.x),d=l.v>=0;o+=arrow(x,d?by-52:by-6,x,d?by-6:by-52,'var(--T)');o+=`<text x="${x+4}" y="${by-54}" fill="var(--T)">${l.v} kN</text>`;}
+  else if(l.t==='Q'){const mx=Math.max(Math.abs(l.q1),Math.abs(l.q2))||1,h=q=>8+34*Math.abs(q)/mx;
+   const xa=X(l.a),xb=X(l.b);o+=`<path d="M${xa} ${by-6-h(l.q1)}L${xb} ${by-6-h(l.q2)}" stroke="var(--T)" stroke-width="1.4"/>`;
+   const n=Math.max(2,Math.round((xb-xa)/22));for(let i=0;i<=n;i++){const t=i/n,x=xa+t*(xb-xa),q=l.q1+t*(l.q2-l.q1);o+=arrow(x,by-6-h(q),x,by-6,'var(--T)');}
+   o+=`<text x="${xa}" y="${by-14-h(l.q1)}" fill="var(--T)">${l.q1}</text><text x="${xb}" y="${by-14-h(l.q2)}" text-anchor="end" fill="var(--T)">${l.q2} kN/m</text>`;}
+  else if(l.t==='C'){const x=X(l.x),cw=l.v>=0;o+=`<path d="M${x-14} ${by-4}A15 15 0 1 1 ${x+14} ${by-4}" fill="none" stroke="var(--M)" stroke-width="1.6" transform="translate(0,-14)"/>`;
+   o+=`<text x="${x}" y="${by-48}" text-anchor="middle" fill="var(--M)">${cw?'↻':'↺'} ${Math.abs(l.v)} kN·m (x = ${l.x})</text>`;}
+  else if(l.t==='H'){const x=X(l.x),d=l.v>=0;o+=arrow(d?x-40:x+40,by-12,x,by-12,'var(--N)');o+=`<text x="${x}" y="${by-18}" text-anchor="middle" fill="var(--N)">${l.v} kN</text>`;}
+  else if(l.t==='QH'){const xa=X(l.a),xb=X(l.b),d=l.v>=0,n=Math.max(1,Math.round((xb-xa)/26));for(let i=0;i<n;i++){const x0=xa+i*(xb-xa)/n,x1=xa+(i+1)*(xb-xa)/n;o+=d?arrow(x0+2,by-12,x1,by-12,'var(--N)'):arrow(x1-2,by-12,x0,by-12,'var(--N)');}o+=`<text x="${(xa+xb)/2}" y="${by-18}" text-anchor="middle" fill="var(--N)">${l.v} kN/m</text>`;}}
+ // reactions
+ for(const [ri,r] of S.R.entries()){const x=X(r.x);o+=r.v>=0?arrow(x,by+66,x,by+28,'var(--R)'):arrow(x,by+28,x,by+66,'var(--R)');o+=`<text x="${x+5}" y="${by+78}" fill="var(--R)">R${String.fromCharCode(65+ri)}y = ${f2(r.v)} kN</text>`;}
+ o+=`<text x="${m}" y="16">Schéma de chargement (réactions en violet)</text>`;
+ // diagrams
+ const defs=[['N','Effort normal N (kN)','var(--N)',1],['T','Effort tranchant T (kN)','var(--T)',1],['M','Moment fléchissant M (kN·m) – tracé côté fibre tendue','var(--M)',-1]];
+ defs.forEach((d,i)=>{const k=d[0],y0=270+i*150,hh=50,vals=pts.map(p=>p[k]),mx=Math.max(1e-9,...vals.map(Math.abs)),sc=d[3]*hh/mx;
+  o+=`<text x="${m}" y="${y0-hh-14}">${d[1]}</text><line x1="${X(0)}" y1="${y0}" x2="${X(B.L)}" y2="${y0}" stroke="var(--mute)"/>`;
+  const path=pts.map(p=>`${X(p.x).toFixed(1)} ${(y0-p[k]*sc).toFixed(1)}`);
+  o+=`<path d="M${X(0)} ${y0}L${path.join('L')}L${X(B.L)} ${y0}Z" fill="${d[2]}" fill-opacity="var(--fill)" stroke="${d[2]}" stroke-width="1.6"/>`;
+  const iM=vals.indexOf(Math.max(...vals)),im=vals.indexOf(Math.min(...vals));
+  const lbl=j=>{const p=pts[j],v=p[k];if(Math.abs(v)<1e-9)return'';return`<circle cx="${X(p.x)}" cy="${y0-v*sc}" r="3" fill="${d[2]}"/><text x="${Math.min(Math.max(X(p.x),m+20),W-m-20)}" y="${y0-v*sc+(v*sc*d[3]>0?-6:14)*(d[3]<0?-1:1)*(d[3]<0?-1:1)}" text-anchor="middle">${f2(v)}</text>`};
+  o+=lbl(iM);if(im!==iM)o+=lbl(im);});
+ // x axis ticks
+ const n=Math.min(10,Math.max(2,Math.round(B.L)));
+ for(let i=0;i<=n;i++){const x=i/n*B.L;o+=`<text x="${X(x)}" y="652" text-anchor="middle" fill="var(--mute)">${+x.toFixed(2)}</text>`;}
+ $('svg').innerHTML=o;}
+function run(){typeUI();renderList();const e=validate();$('msg').textContent='';
+ if(e){$('res').innerHTML=`<p class="err">${e}</p>`;$('svg').innerHTML='';return;}
+ const S=solve();if(S.err){$('res').innerHTML=`<p class="err">${S.err}</p>`;$('svg').innerHTML='';return;}const B=S.B,crit=new Set([0,B.L]);
+ S.R.forEach(r=>crit.add(r.x));
+ loads.forEach(l=>{if(l.t==='Q'||l.t==='QH'){crit.add(l.a);crit.add(l.b)}else crit.add(l.x)});
+ const xsList=[...crit];const N=300;for(let i=0;i<=N;i++){const x=i/N*B.L;if(![...crit].some(c=>Math.abs(c-x)<1e-9))xsList.push(x);}
+ xsList.sort((a,b)=>a-b);const pts=[];
+ for(const x of xsList){if(crit.has(x)){pts.push(at(S,x,-1));pts.push(at(S,x,1));}else pts.push(at(S,x,1));}
+ // fix ends: left end value before 0 and right end after L
+ pts[pts.length-1]=at(S,B.L,1);
+ const ext=k=>{let a=pts[0],b=pts[0];for(const p of pts){if(p[k]>a[k])a=p;if(p[k]<b[k])b=p;}return Math.abs(a[k])>=Math.abs(b[k])?a:b;};
+ const eN=ext('N'),eT=ext('T'),eM=ext('M');
+ const sum=`<p class="k">${S.deg}</p><p>Réactions :</p>`+S.lab.map(l=>`<p><span class="k">${l[0]}</span> = ${f2(l[1])} ${l[0].startsWith('M')?'kN·m':'kN'}</p>`).join('')
+ +`<p style="margin-top:8px"><span class="k">|N|max</span> = ${f2(Math.abs(eN.N))} kN à x = ${f2(eN.x)} m &nbsp; <span class="k">|T|max</span> = ${f2(Math.abs(eT.T))} kN à x = ${f2(eT.x)} m &nbsp; <span class="k">|M|max</span> = ${f2(Math.abs(eM.M))} kN·m à x = ${f2(eM.x)} m</p>`;
+ $('res').innerHTML='<h2>Réactions et valeurs maximales</h2>'+sum;
+ window.LAST={S,eN,eT,eM};draw(S,pts);if(!$('note').classList.contains('hide'))buildNote();}
+$('add').onclick=()=>{const t=$('lt').value,p1=+$('p1').value,p2=+$('p2').value,p3=+$('p3').value,p4=+$('p4').value,g=Date.now();let nl;
+ if(t==='Q')nl=[{t:'Q',a:p1,b:p2,q1:p3,q2:p4}];
+ else if(t==='U')nl=[{t:'Q',a:p1,b:p2,q1:p3,q2:p3}];
+ else if(t==='TC')nl=[{t:'Q',a:p1,b:p2,q1:0,q2:p3}];
+ else if(t==='TD')nl=[{t:'Q',a:p1,b:p2,q1:p3,q2:0}];
+ else if(t==='QH')nl=[{t:'QH',a:p1,b:p2,v:p3}];
+ else if(t==='FI'){const r=p4*Math.PI/180;nl=[{t:'F',x:p1,v:+(p3*Math.sin(r)).toFixed(6),g},{t:'H',x:p1,v:+(p3*Math.cos(r)).toFixed(6),g}];}
+ else nl=[{t,x:p1,v:p3}];
+ loads.push(...nl);const e=validate();if(e){loads.length-=nl.length;$('msg').textContent=e;return;}run();};
+$('list').onclick=e=>{const i=e.target.dataset.i;if(i!==undefined){const g=loads[+i].g;if(g)loads=loads.filter(l=>l.g!==g);else loads.splice(+i,1);run();}};
+/* ===== Appuis + méthode des éléments finis (isostatique et hyperstatique) ===== */
+let sups=[];
+const PRE={iso:L=>[['art',0],['simple',L]],consL:L=>[['enc',0]],consR:L=>[['enc',L]],encApp:L=>[['enc',0],['simple',L]],bi:L=>[['enc',0],['enc',L]],c3:L=>[['art',0],['simple',L/2],['simple',L]],c4:L=>[['art',0],['simple',L/3],['simple',2*L/3],['simple',L]]};
+const SN={enc:'Encastrement',art:'Articulation',simple:'Appui simple'};
+function applyPre(){const p=$('bt').value;if(PRE[p])sups=PRE[p](+$('L').value||0).map(([t,x])=>({t,x}));}
+function slist(){$('slist').innerHTML=sups.map((s,i)=>`<tr><td>${String.fromCharCode(65+i)}</td><td>${SN[s.t]}</td><td>x = ${+s.x.toFixed(3)}</td><td><button type="button" data-s="${i}" aria-label="Supprimer l’appui">×</button></td></tr>`).join('')||'<tr><td>Aucun appui.</td></tr>';}
+function beam(){return{L:+$('L').value};}
+function validate(){const L=+$('L').value;
+ if(!(L>0))return'La longueur L doit être positive.';
+ if(!sups.length)return'Ajoutez au moins un appui.';
+ for(const s of sups)if(!(s.x>=0&&s.x<=L))return'Un appui sort de la poutre : modifiez L ou l’appui.';
+ for(const l of loads){const ok=(l.t==='Q'||l.t==='QH')?(l.a>=0&&l.b<=L&&l.a<l.b):(l.x>=0&&l.x<=L);
+  if(!ok)return'Une charge sort de la poutre : modifiez L ou supprimez-la.';}
+ return'';}
+function gauss(A,b){const n=b.length;let tol=0;for(let i=0;i<n;i++)tol=Math.max(tol,Math.abs(A[i][i]));tol*=1e-10;
+ for(let i=0;i<n;i++){let p=i;for(let r=i+1;r<n;r++)if(Math.abs(A[r][i])>Math.abs(A[p][i]))p=r;
+  if(Math.abs(A[p][i])<=tol)return null;[A[i],A[p]]=[A[p],A[i]];[b[i],b[p]]=[b[p],b[i]];
+  for(let r=i+1;r<n;r++){const f=A[r][i]/A[i][i];if(f){for(let c=i;c<n;c++)A[r][c]-=f*A[i][c];b[r]-=f*b[i];}}}
+ const x=Array(n).fill(0);for(let i=n-1;i>=0;i--){let s=b[i];for(let c=i+1;c<n;c++)s-=A[i][c]*x[c];x[i]=s/A[i][i];}return x;}
+function solve(){const L=+$('L').value,MECA='Structure instable (mécanisme) : ajoutez ou modifiez les appuis.';
+ const r=sups.reduce((s,q)=>s+{enc:3,art:2,simple:1}[q.t],0),h=r-3;if(h<0)return{err:MECA};
+ const xsn=[0,L];sups.forEach(s=>xsn.push(s.x));loads.forEach(l=>{if(l.t==='Q'||l.t==='QH')xsn.push(l.a,l.b);else xsn.push(l.x)});
+ xsn.sort((a,b)=>a-b);const X=[];for(const x of xsn)if(!X.length||x-X[X.length-1]>1e-9)X.push(x);
+ const n=X.length,idx=x=>X.findIndex(v=>Math.abs(v-x)<1e-9);
+ const K=Array.from({length:2*n},()=>Array(2*n).fill(0)),F=Array(2*n).fill(0);
+ const KA=Array.from({length:n},()=>Array(n).fill(0)),FA=Array(n).fill(0);
+ for(let e=0;e<n-1;e++){const l=X[e+1]-X[e],a=2*e,k=1/l**3,
+  m=[[12,6*l,-12,6*l],[6*l,4*l*l,-6*l,2*l*l],[-12,-6*l,12,-6*l],[6*l,2*l*l,-6*l,4*l*l]];
+  for(let i=0;i<4;i++)for(let j=0;j<4;j++)K[a+i][a+j]+=m[i][j]*k;
+  KA[e][e]+=1/l;KA[e+1][e+1]+=1/l;KA[e][e+1]-=1/l;KA[e+1][e]-=1/l;
+  const xm=(X[e]+X[e+1])/2;
+  for(const q of loads)if(q.t==='QH'&&xm>q.a&&xm<q.b){FA[e]+=q.v*l/2;FA[e+1]+=q.v*l/2;}
+  for(const q of loads)if(q.t==='Q'&&xm>q.a&&xm<q.b){const g=x=>q.q1+(q.q2-q.q1)*(x-q.a)/(q.b-q.a),q1=g(X[e]),q2=g(X[e+1]);
+   F[a]-=l*(7*q1+3*q2)/20;F[a+1]-=l*l*(3*q1+2*q2)/60;F[a+2]-=l*(3*q1+7*q2)/20;F[a+3]+=l*l*(2*q1+3*q2)/60;}}
+ let hs=0;
+ for(const q of loads){if(q.t==='QH'){hs+=q.v*(q.b-q.a);continue;}if(q.t==='Q')continue;const i=idx(q.x);
+  if(q.t==='F')F[2*i]-=q.v;else if(q.t==='C')F[2*i+1]-=q.v;else{FA[i]+=q.v;hs+=q.v;}}
+ const fix=new Set(),fixU=new Set();
+ sups.forEach(s=>{const i=idx(s.x);fix.add(2*i);if(s.t==='enc')fix.add(2*i+1);if(s.t!=='simple')fixU.add(i);});
+ const free=[...Array(2*n).keys()].filter(i=>!fix.has(i)),u=Array(2*n).fill(0);
+ if(free.length){const sol=gauss(free.map(i=>free.map(j=>K[i][j])),free.map(i=>F[i]));if(!sol)return{err:MECA};free.forEach((d,k)=>u[d]=sol[k]);}
+ const ua=Array(n).fill(0),fr=[...Array(n).keys()].filter(i=>!fixU.has(i));
+ if(!fixU.size){if(Math.abs(hs)>1e-9)return{err:'Force axiale sans appui qui bloque l’axe : utilisez une articulation ou un encastrement.'};}
+ else if(fr.length){const sol=gauss(fr.map(i=>fr.map(j=>KA[i][j])),fr.map(i=>FA[i]));if(!sol)return{err:MECA};fr.forEach((d,k)=>ua[d]=sol[k]);}
+ const rv=i=>K[i].reduce((s,k,j)=>s+k*u[j],0)-F[i],ra=i=>KA[i].reduce((s,k,j)=>s+k*ua[j],0)-FA[i];
+ const R=[],Cp=[],Hx=[],lab=[];
+ sups.forEach((s,k)=>{const i=idx(s.x),nm=String.fromCharCode(65+k),v=rv(2*i);
+  R.push({x:s.x,v});
+  if(s.t!=='simple'){const hh=ra(i);Hx.push({x:s.x,v:hh});lab.push(['R<sub>'+nm+'x</sub> (→)',hh]);}
+  lab.push(['R<sub>'+nm+'y</sub> (↑) à x = '+f2(s.x),v]);
+  if(s.t==='enc'){const m=-rv(2*i+1);Cp.push({x:s.x,v:m});lab.push(['M<sub>'+nm+'</sub> (horaire +)',m]);}});
+ let deg=(h===0?'Poutre isostatique':'Poutre hyperstatique de degré '+h)+' : k = a + 2r + 3e − 3n = '+sups.filter(s=>s.t==='simple').length+' + 2×'+sups.filter(s=>s.t==='art').length+' + 3×'+sups.filter(s=>s.t==='enc').length+' − 3×1 = '+h;
+ if(!fixU.size)deg+=' – attention : aucun appui ne bloque l’axe horizontal.';
+ return{B:{L},R,Cp,Hx,lab,deg};}
+function supports(B,X,by){let o='';sups.forEach((s,k)=>{const x=X(s.x),nm=String.fromCharCode(65+k);
+ if(s.t==='enc'){const d=s.x<=0?-1:1;o+=`<line x1="${x}" y1="${by-24}" x2="${x}" y2="${by+24}" stroke="var(--ink)" stroke-width="3"/>`;for(let i=-24;i<=24;i+=8)o+=`<line x1="${x}" y1="${by+i+8}" x2="${x+d*10}" y2="${by+i}" stroke="var(--ink)"/>`;}
+ else if(s.t==='art')o+=`<path d="M${x} ${by+2}l-11 18h22z" fill="none" stroke="var(--ink)" stroke-width="1.6"/>`;
+ else o+=`<circle cx="${x}" cy="${by+12}" r="9" fill="none" stroke="var(--ink)" stroke-width="1.6"/><line x1="${x-14}" y1="${by+22}" x2="${x+14}" y2="${by+22}" stroke="var(--ink)"/>`;
+ o+=`<text x="${x}" y="${by+(s.t==='enc'?40:38)}" text-anchor="middle">${nm}</text>`;});return o;}
+$('bt').addEventListener('change',()=>{applyPre();run();});
+$('L').addEventListener('input',()=>{applyPre();run();});
+$('lt').addEventListener('input',run);
+$('adds').onclick=()=>{const x=+$('sx').value,t=$('st').value,m=$('msg2');m.textContent='';
+ if(!(x>=0&&x<=+$('L').value)){m.textContent='Position hors de la poutre.';return;}
+ if(sups.some(s=>Math.abs(s.x-x)<1e-9)){m.textContent='Un appui existe déjà à cette position.';return;}
+ sups.push({t,x});sups.sort((a,b)=>a.x-b.x);$('bt').value='custom';run();};
+$('slist').onclick=e=>{const i=e.target.dataset.s;if(i!==undefined){sups.splice(+i,1);$('bt').value='custom';run();}};
+const NM=l=>l.t==='Q'?[l.q1===l.q2?'Répartie uniforme':(l.q1===0||l.q2===0)?'Triangulaire':'Trapézoïdale',`a = ${l.a} m, b = ${l.b} m, q = ${l.q1} → ${l.q2} kN/m`]:l.t==='QH'?['Axiale répartie',`a = ${l.a} m, b = ${l.b} m, n = ${l.v} kN/m`]:l.t==='F'?[l.g?'Force inclinée (composante verticale)':'Force verticale',`x = ${l.x} m, F = ${l.v} kN`]:l.t==='H'?[l.g?'Force inclinée (composante horizontale)':'Force axiale',`x = ${l.x} m, H = ${l.v} kN`]:['Moment ponctuel',`x = ${l.x} m, C = ${l.v} kN·m`];
+function tb(h,rows){return`<table><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table>`;}
+function fitPoly(S,k,x0,x1,deg){const l=x1-x0,n=deg+1,us=Array.from({length:n},(_,j)=>(j+.5)/n*l);
+ const A=us.map(u=>Array.from({length:n},(_,c)=>u**c)),b=us.map(u=>at(S,x0+u,1)[k]);
+ const c=gauss(A,b)||Array(n).fill(0),d=Array(n).fill(0);
+ const C=(m,j)=>{let r=1;for(let i=1;i<=j;i++)r=r*(m-j+i)/i;return r;};
+ for(let j=0;j<n;j++)for(let m=j;m<n;m++)d[j]+=c[m]*C(m,j)*(-x0)**(m-j);
+ return d;}
+function polyStr(d){const sup=['','','²','³'],fm=a=>a.toFixed(3).replace(/\.?0+$/,'');let s='';
+ for(let j=d.length-1;j>=0;j--){const v=Math.round(d[j]*1000)/1000;if(v===0)continue;
+  const a=Math.abs(v),t=j===0?fm(a):(a===1?'':fm(a)+'·')+'x'+sup[j];
+  s+=s===''?(v<0?'−':'')+t:(v<0?' − ':' + ')+t;}
+ return s||'0';}
+function buildNote(){const D=window.LAST;if(!D)return;const{S,eN,eT,eM}=D,L=S.B.L;
+ let Wy=0,My=0,Fx=0;
+ for(const l of loads){if(l.t==='F'){Wy+=l.v;My+=l.v*l.x;}else if(l.t==='Q'){const d=l.b-l.a,k=(l.q2-l.q1)/d,w=l.q1*d+k*d*d/2,ma=l.q1*d*d/2+k*d**3/3;Wy+=w;My+=l.a*w+ma;}else if(l.t==='C')My+=l.v;else if(l.t==='H')Fx+=l.v;else Fx+=l.v*(l.b-l.a);}
+ let Ry=0,Mr=0,Rx=0;S.R.forEach(r=>{Ry+=r.v;Mr-=r.v*r.x;});S.Cp.forEach(c=>Mr+=c.v);S.Hx.forEach(h=>Rx+=h.v);
+ const e1=Wy-Ry,e2=Fx+Rx,e3=My+Mr,ok=e=>Math.abs(e)<1e-6*(1+Math.abs(Wy)+Math.abs(Fx)+Math.abs(My))?'✓ vérifié':'✗ à contrôler';
+ const cs=[0,L];sups.forEach(s=>cs.push(s.x));loads.forEach(l=>{if(l.t==='Q'||l.t==='QH')cs.push(l.a,l.b);else cs.push(l.x)});
+ cs.sort((a,b)=>a-b);const X=cs.filter((v,i)=>!i||v-cs[i-1]>1e-9);
+ const sec=X.map(x=>{const a=at(S,x,-1),b=at(S,x,1);return[f2(x),f2(a.N),f2(b.N),f2(a.T),f2(b.T),f2(a.M),f2(b.M)];});
+ const LT=lit(L);
+ const tr=X.slice(0,-1).map((x0,i)=>{const x1=X[i+1];return[`${f2(x0)} ≤ x ≤ ${f2(x1)}`,polyStr(fitPoly(S,'N',x0,x1,1)),polyStr(fitPoly(S,'T',x0,x1,2)),polyStr(fitPoly(S,'M',x0,x1,3))];});
+ $('note').innerHTML=`<button id='prt' type='button' class='noprint' style='width:auto;margin:0 0 10px'>Imprimer / enregistrer en PDF</button>
+<h2>Note de calcul – poutre ${S.deg.startsWith('Poutre isostatique')?'isostatique':'hyperstatique'}</h2><p>Date : ${new Date().toLocaleDateString('fr-FR')}   Unités : m, kN, kN/m, kN·m</p>
+<h3>1. Données</h3><p>Longueur L = ${f2(L)} m ; section constante (EI et EA constants).</p>
+${tb(['Appui','Type','Position x (m)'],sups.map((s,i)=>[String.fromCharCode(65+i),SN[s.t],f2(s.x)]))}
+${tb(['Charge','Données'],loads.map(NM))}
+<h3>2. Hypothèses et conventions</h3><p>Poutre d’Euler–Bernoulli, petits déplacements, matériau élastique linéaire. N positif en traction ; T positif lorsque la partie gauche est poussée vers le haut ; M positif lorsque la fibre inférieure est tendue (diagramme tracé côté fibre tendue). Charges verticales positives vers le bas, axiales positives vers la droite, moments positifs dans le sens horaire. Convention du cours : T est positif s’il tend à faire tourner la section dans le sens horaire ; M est positif s’il tend les fibres inférieures ; relations T = dM/dx et q = −dT/dx = −d²M/dx² ; M = ΣC + ΣFy·d (méthode des coupures).</p>
+<h3>3. Degré d’hyperstaticité</h3><p>${S.deg}.<br>k = a + 2r + 3e − 3n, avec a = nombre d’appuis simples, r = articulations, e = encastrements et n = nombre de barres (n = 1 pour une poutre). Les réactions sont obtenues par la méthode de la rigidité (éléments finis de poutre), valable aussi pour une poutre isostatique.</p>
+<h3>4. Réactions d’appui</h3>${tb(['Réaction','Valeur','Unité'],S.lab.map(l=>[l[0],f2(l[1]),l[0].startsWith('M')?'kN·m':'kN']))}
+<h3>5. Vérification de l’équilibre</h3>${tb(['Équation','Résidu','Résultat'],[['ΣFy = 0 (charges − réactions)',f2(e1),ok(e1)],['ΣFx = 0',f2(e2),ok(e2)],['ΣM = 0 par rapport à x = 0',f2(e3),ok(e3)]])}
+<h3>6. Efforts internes</h3><p>N(x) = −ΣFx à gauche ; T(x) = ΣFy↑ − ΣFy↓ à gauche ; M(x) = somme des moments à gauche de la section. Valeurs aux sections remarquables (x⁻ : juste à gauche, x⁺ : juste à droite).</p>
+${tb(['x (m)','N x⁻ (kN)','N x⁺ (kN)','T x⁻ (kN)','T x⁺ (kN)','M x⁻ (kN·m)','M x⁺ (kN·m)'],sec)}
+<h3>7. Équations par tronçon</h3><p>Pour chaque tronçon, coupure à l’abscisse x et équilibre de la partie gauche (x en m ; N et T en kN ; M en kN·m). Les réactions d’appui sont incluses dans l’équilibre.</p>${tb(['Tronçon','N(x)','T(x)','M(x)'],tr)}
+<h3>8. Valeurs extrêmes</h3>${tb(['Effort','Maximum en valeur absolue','Position x (m)'],[['N (kN)',f2(Math.abs(eN.N)),f2(eN.x)],['T (kN)',f2(Math.abs(eT.T)),f2(eT.x)],['M (kN·m)',f2(Math.abs(eM.M)),f2(eM.x)]])}
+${LT}<h3>${LT?10:9}. Diagrammes</h3><svg viewBox='0 0 900 660' xmlns='http://www.w3.org/2000/svg' style='width:100%;height:auto'>${$('svg').innerHTML}</svg>
+<p style='margin-top:14px;color:var(--mute)'>Note générée automatiquement ; à vérifier avant tout usage pour le dimensionnement.</p>`;
+ $('prt').onclick=()=>window.print();}
+let EX=0;
+const IS=[['art',0],['simple',6]];
+const EXS={
+ e1:{ex:2,L:6,s:IS,l:[{t:'F',x:3,v:10}],info:`<b>Force au milieu.</b> P = 10 kN au milieu d’une poutre de 6 m.<br>À trouver : R<sub>Ay</sub> = R<sub>By</sub> = 5 kN ; M<sub>max</sub> = PL/4 = 15 kN·m au milieu.`},
+ e2:{ex:1,L:6,s:IS,l:[{t:'Q',a:0,b:6,q1:10,q2:10}],info:`<b>Charge uniforme.</b> q = 10 kN/m sur toute la poutre de 6 m.<br>À trouver : R<sub>Ay</sub> = R<sub>By</sub> = 30 kN ; M<sub>max</sub> = qL²/8 = 45 kN·m au milieu.`},
+ e3:{ex:3,L:4,s:[['enc',0]],l:[{t:'F',x:4,v:10}],info:`<b>Console.</b> Encastrée à gauche, P = 10 kN au bout libre, L = 4 m.<br>À trouver : R<sub>Ay</sub> = 10 kN ; |M<sub>A</sub>| = PL = 40 kN·m ; M = −40 à l’encastrement et 0 au bout.`},
+ e4:{ex:0,L:6,s:IS,l:[{t:'Q',a:0,b:6,q1:0,q2:9}],info:`<b>Charge triangulaire.</b> 0 en A, 9 kN/m en B, L = 6 m.<br>À trouver : R<sub>Ay</sub> = qL/6 = 9 kN ; R<sub>By</sub> = qL/3 = 18 kN.`},
+ e5:{ex:0,L:6,s:IS,l:[{t:'C',x:3,v:12}],info:`<b>Moment ponctuel.</b> C = 12 kN·m (sens horaire) au milieu de 6 m.<br>À trouver : R<sub>Ay</sub> = −2 kN (vers le bas), R<sub>By</sub> = +2 kN ; M saute de −6 à +6 au milieu.`},
+ e6:{ex:0,L:6,s:[['enc',0],['simple',6]],l:[{t:'Q',a:0,b:6,q1:10,q2:10}],info:`<b>Hyperstatique de degré 1.</b> Encastrée en A, appui simple en B, q = 10 kN/m, L = 6 m.<br>À trouver : R<sub>By</sub> = 3qL/8 = 22,5 kN ; R<sub>Ay</sub> = 5qL/8 = 37,5 kN ; |M<sub>A</sub>| = qL²/8 = 45 kN·m (sens anti-horaire, donc −45 avec la convention horaire +).`},
+ e0:{ex:0,L:6,s:IS,l:[],info:'Poutre vide : ajoutez vos appuis et vos charges.'}};
+function loadEx(k){const e=EXS[k];EX=e.ex;$('L').value=e.L;sups=e.s.map(([t,x])=>({t,x}));loads=JSON.parse(JSON.stringify(e.l));$('bt').value='custom';if($('exinfo'))$('exinfo').innerHTML=e.info;run();}
+document.querySelectorAll('[data-ex]').forEach(b=>b.onclick=()=>loadEx(b.dataset.ex));
+function lit(L){if(!EX)return'';const s=sups,l=loads,eq=(a,b)=>Math.abs(a-b)<1e-9;let h='';
+ const two=s.length===2&&s[0].t==='art'&&eq(s[0].x,0)&&s[1].t==='simple'&&eq(s[1].x,L);
+ if(EX===1&&two&&l.length===1&&l[0].t==='Q'&&eq(l[0].q1,l[0].q2)&&eq(l[0].a,0)&&eq(l[0].b,L)){const q=l[0].q1;
+  h=`<p><b>Cas 1.</b> A : articulation, B : appui simple, charge q uniforme sur L.</p><p>Degré d’hyperstaticité : r = 3 (R<sub>Ax</sub>, R<sub>Ay</sub>, R<sub>By</sub>), h = r − 3 = 0 → structure isostatique.</p><p>Équilibre : ΣFx = 0 ⇒ R<sub>Ax</sub> = 0 ; ΣM<sub>/A</sub> = 0 ⇒ R<sub>By</sub>·L − qL·L/2 = 0 ⇒ R<sub>By</sub> = qL/2 ; ΣFy = 0 ⇒ R<sub>Ay</sub> = qL/2.</p><p>Coupure à l’abscisse x (0 ≤ x ≤ L) : N(x) = 0 ; T(x) = qL/2 − q·x ; M(x) = qL·x/2 − q·x²/2.</p><p>Contrôle : T = dM/dx et q = −dT/dx. T(x) = 0 pour x = L/2 ⇒ M<sub>max</sub> = qL²/8.</p><p>Application numérique (q = ${q} kN/m, L = ${f2(L)} m) : R<sub>Ay</sub> = R<sub>By</sub> = ${f2(q*L/2)} kN ; M<sub>max</sub> = ${f2(q*L*L/8)} kN·m.</p>`;}
+ else if(EX===2&&two&&l.length===1&&l[0].t==='F'&&l[0].x>0&&l[0].x<L){const P=l[0].v,a=l[0].x,b=L-a;
+  h=`<p><b>Cas 2.</b> P à la distance a de A et b de B, L = a + b.</p><p>Degré d’hyperstaticité : r = 3, h = 0 → structure isostatique.</p><p>Équilibre : R<sub>Ax</sub> = 0 ; ΣM<sub>/A</sub> = 0 ⇒ R<sub>By</sub> = P·a/L ; ΣFy = 0 ⇒ R<sub>Ay</sub> = P·b/L.</p><p>Tronçon 0 ≤ x ≤ a : N = 0 ; T = P·b/L ; M = P·b·x/L.<br>Tronçon a ≤ x ≤ L : N = 0 ; T = −P·a/L ; M = P·a·(L − x)/L.</p><p>T change de signe en x = a ⇒ M<sub>max</sub> = P·a·b/L.</p><p>Application numérique (P = ${P} kN, a = ${f2(a)} m, b = ${f2(b)} m) : R<sub>Ay</sub> = ${f2(P*b/L)} kN ; R<sub>By</sub> = ${f2(P*a/L)} kN ; M<sub>max</sub> = ${f2(P*a*b/L)} kN·m.</p>`;}
+ else if(EX===3&&s.length===1&&s[0].t==='enc'&&eq(s[0].x,0)&&l.length===1&&l[0].t==='F'&&eq(l[0].x,L)){const P=l[0].v;
+  h=`<p><b>Cas 3.</b> Console encastrée en A, force P à l’extrémité libre.</p><p>Degré d’hyperstaticité : r = 3 (R<sub>Ax</sub>, R<sub>Ay</sub>, M<sub>A</sub>), h = 0 → structure isostatique.</p><p>Équilibre : R<sub>Ax</sub> = 0 ; R<sub>Ay</sub> = P ; ΣM<sub>/A</sub> = 0 ⇒ M<sub>A</sub> = P·L (sens anti-horaire, donc −P·L avec la convention horaire +).</p><p>Coupure (0 ≤ x ≤ L) : N(x) = 0 ; T(x) = P ; M(x) = −P·(L − x). Donc M(0) = −P·L et M(L) = 0.</p><p>Application numérique (P = ${P} kN, L = ${f2(L)} m) : R<sub>Ay</sub> = ${f2(P)} kN ; |M<sub>A</sub>| = ${f2(P*L)} kN·m.</p>`;}
+ return h?`<h3>9. Solution littérale (méthode des coupures du cours)</h3>${h}`:'';}
+function renderList(){const el=$('list');if(el.contains(document.activeElement)&&+el.dataset.n===loads.length)return;el.dataset.n=loads.length;
+ const fld=(i,k,lab,v)=>`<span>${lab} <input type='number' step='any' value='${v}' data-li='${i}' data-k='${k}' aria-label='${lab}'></span>`;
+ el.innerHTML=loads.map((l,i)=>{const nm=NM(l)[0];
+  const f=l.t==='Q'?fld(i,'a','a (m)',l.a)+fld(i,'b','b (m)',l.b)+fld(i,'q1','q début',l.q1)+fld(i,'q2','q fin',l.q2):l.t==='QH'?fld(i,'a','a (m)',l.a)+fld(i,'b','b (m)',l.b)+fld(i,'v','n (kN/m)',l.v):fld(i,'x','x (m)',l.x)+fld(i,'v',{F:'F (kN)',H:'H (kN)',C:'C (kN·m)'}[l.t],l.v);
+  return`<tr class='ed'><td>${nm}</td><td>${f}</td><td><button type='button' data-i='${i}' aria-label='Supprimer'>×</button></td></tr>`;}).join('')||'<tr><td colspan=3>Aucune charge.</td></tr>';}
+function slist(){const el=$('slist');if(el.contains(document.activeElement)&&+el.dataset.n===sups.length)return;el.dataset.n=sups.length;
+ el.innerHTML=sups.map((s,i)=>`<tr class='ed'><td>${String.fromCharCode(65+i)}</td><td><select data-si='${i}' data-k='t' aria-label='Type d’appui'>${['simple','art','enc'].map(t=>`<option value='${t}'${s.t===t?' selected':''}>${SN[t]}</option>`).join('')}</select></td><td><span>x (m)</span><input type='number' step='any' value='${s.x}' data-si='${i}' data-k='x' aria-label='Position x'></td><td><button type='button' data-s='${i}' aria-label='Supprimer l’appui'>×</button></td></tr>`).join('')||'<tr><td>Aucun appui.</td></tr>';}
+$('list').addEventListener('input',e=>{const t=e.target,i=t.dataset.li,k=t.dataset.k;if(i===undefined)return;const v=parseFloat(t.value);if(Number.isNaN(v))return;loads[+i][k]=v;run();});
+$('slist').addEventListener('input',e=>{const t=e.target,i=t.dataset.si;if(i===undefined)return;const s=sups[+i];
+ if(t.dataset.k==='t')s.t=t.value;
+ else{const v=parseFloat(t.value);if(Number.isNaN(v))return;if(sups.some((o,j)=>j!==+i&&Math.abs(o.x-v)<1e-9)){$('msg2').textContent='Un appui existe déjà à cette position.';return;}s.x=v;}
+ $('msg2').textContent='';$('bt').value='custom';run();});
+$('slist').addEventListener('change',e=>{if(e.target.dataset.si===undefined)return;sups.sort((a,b)=>a.x-b.x);$('slist').dataset.n=-1;run();});
+$('gen').onclick=()=>{buildNote();$('note').classList.remove('hide');$('note').scrollIntoView({behavior:'smooth'});};
+applyPre();
+loadEx('e1');
+</script>
+</body>
+</html>
